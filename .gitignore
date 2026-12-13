@@ -1,0 +1,14 @@
+# Gradle / Build
+.gradle/
+build/
+app/build/
+captures/
+
+# Local config (contains local SDK path)
+local.properties
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+Thumbs.db

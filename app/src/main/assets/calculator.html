@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>全能计算器 (科学 | 汇率 | 进制)</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.js"></script>
+    <style>
+        :root {
+            --primary: #007AFF;
+            --bg: #f0f2f5;
+            --surface: #ffffff;
+            --text-main: #1d1d1f;
+            --text-sec: #86868b;
+            --btn-bg: #f5f5f7;
+            --btn-active: #e5e5ea;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            padding-top: 20px;
+            padding-bottom: 20px;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 480px;
+            background: var(--surface);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            min-height: 85vh;
+        }
+
+        /* 标签导航 */
+        .tabs {
+            display: flex;
+            background: #fff;
+            padding: 10px 5px 0 5px;
+            border-bottom: 1px solid #e1e1e1;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 15px 5px;
+            border: none;
+            background: none;
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: var(--text-sec);
+            cursor: pointer;
+            position: relative;
+            white-space: nowrap;
+        }
+
+        .tab-btn.active {
+            color: var(--primary);
+        }
+
+        .tab-btn.active::after {
+            content: '';
+            position: absolute;
+            bottom: -1px;
+            left: 15%;
+            width: 70%;
+            height: 3px;
+            background: var(--primary);
+            border-radius: 3px 3px 0 0;
+        }
+
+        /* 内容区域 */
+        .content-area {
+            flex: 1;
+            padding: 20px;
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .content-area.active {
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ================= 1. 科学计算器样式 ================= */
+        .calc-screen {
+            background: var(--btn-bg);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: right;
+            margin-bottom: 20px;
+            word-wrap: break-word;
+        }
+
+        #calcDisplay {
+            font-size: 2.5rem;
+            font-weight: 300;
+            margin: 0;
+            min-height: 60px;
+        }
+
+        #calcPreview {
+            font-size: 1rem;
+            color: var(--text-sec);
+            min-height: 20px;
+        }
+
+        .keypad {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+        }
+
+        .key {
+            padding: 15px;
+            font-size: 1.2rem;
+            border: none;
+            border-radius: 12px;
+            background: var(--btn-bg);
+            color: var(--text-main);
+            cursor: pointer;
+            transition: 0.1s;
+            user-select: none;
+        }
+
+        .key:active {
+            background: var(--btn-active);
+            transform: scale(0.98);
+        }
+
+        .key.sci {
+            font-size: 1rem;
+            color: var(--text-sec);
+            font-weight: 600;
+        }
+
+        .key.operator {
+            color: var(--primary);
+            font-size: 1.4rem;
+            font-weight: 600;
+        }
+
+        .key.equal {
+            background: var(--primary);
+            color: white;
+            grid-column: span 2;
+        }
+
+        .key.clear {
+            color: #ff3b30;
+        }
+
+        /* 历史记录 */
+        .history-panel {
+            margin-top: 20px;
+            border-top: 1px solid #eee;
+            padding-top: 10px;
+            flex: 1;
+            overflow-y: auto;
+            max-height: 200px;
+        }
+
+        .history-item {
+            padding: 10px;
+            border-bottom: 1px solid #f5f5f7;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+        }
+
+        .history-item:hover {
+            background: #f9f9f9;
+        }
+
+        /* ================= 2. 汇率样式 ================= */
+        .currency-input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            background: var(--btn-bg);
+            padding: 15px;
+            border-radius: 12px;
+        }
+
+        .currency-input-group input {
+            border: none;
+            background: transparent;
+            font-size: 1.5rem;
+            width: 100%;
+            outline: none;
+        }
+
+        .currency-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .currency-card {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            background: white;
+            border: 1px solid #eee;
+            border-radius: 12px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.02);
+        }
+
+        .add-currency-box {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .add-currency-box select {
+            flex: 1;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+        }
+
+        .btn-add {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 0 20px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        /* ================= 3. 进制转换样式 (新) ================= */
+        .base-row {
+            background: var(--btn-bg);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            transition: 0.2s;
+            border: 2px solid transparent;
+        }
+
+        .base-row:focus-within {
+            border-color: var(--primary);
+            background: #fff;
+        }
+
+        .base-label {
+            width: 50px;
+            font-weight: 700;
+            color: var(--primary);
+            font-size: 0.9rem;
+        }
+
+        .base-input {
+            flex: 1;
+            border: none;
+            background: transparent;
+            font-family: "SF Mono", "Consolas", "Courier New", monospace;
+            /* 代码字体 */
+            font-size: 1.2rem;
+            outline: none;
+            color: var(--text-main);
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            /* 强制大写，方便16进制 */
+        }
+
+
+        /* ================= 4. 趋势图表样式 ================= */
+        .currency-card-wrap {
+            margin-bottom: 10px;
+            background: white;
+            border-radius: 12px;
+            border: 1px solid #eee;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .currency-card {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .currency-card:hover {
+            background: #f9f9f9;
+        }
+
+        .trend-panel {
+            padding: 0 15px 15px 15px;
+            border-top: 1px solid #f5f5f7;
+            background: #fff;
+        }
+
+        .timeframe-selector {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 10px;
+            overflow-x: auto;
+            padding-bottom: 5px;
+        }
+
+        .tf-btn {
+            padding: 4px 10px;
+            font-size: 0.75rem;
+            border-radius: 6px;
+            border: 1px solid #eee;
+            background: #f5f5f7;
+            color: #86868b;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .tf-btn.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .chart-container {
+            height: 180px;
+            width: 100%;
+            position: relative;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="app-container">
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('calc')">🔢 科学计算</button>
+            <button class="tab-btn" onclick="switchTab('rate')">💱 汇率</button>
+            <button class="tab-btn" onclick="switchTab('base')">💻 进制转换</button>
+        </div>
+
+        <div id="tab-calc" class="content-area active">
+            <div class="calc-screen">
+                <div id="calcPreview"></div>
+                <div id="calcDisplay">0</div>
+            </div>
+            <div class="keypad">
+                <button class="key sci" onclick="handleInput('sin(')">sin</button>
+                <button class="key sci" onclick="handleInput('cos(')">cos</button>
+                <button class="key sci" onclick="handleInput('tan(')">tan</button>
+                <button class="key sci" onclick="handleInput('^')">^</button>
+                <button class="key sci" onclick="handleInput('√(')">√</button>
+                <button class="key sci" onclick="handleInput('(')">(</button>
+                <button class="key sci" onclick="handleInput(')')">)</button>
+                <button class="key operator" onclick="handleInput('/')">÷</button>
+                <button class="key" onclick="handleInput('7')">7</button>
+                <button class="key" onclick="handleInput('8')">8</button>
+                <button class="key" onclick="handleInput('9')">9</button>
+                <button class="key operator" onclick="handleInput('*')">×</button>
+                <button class="key" onclick="handleInput('4')">4</button>
+                <button class="key" onclick="handleInput('5')">5</button>
+                <button class="key" onclick="handleInput('6')">6</button>
+                <button class="key operator" onclick="handleInput('-')">-</button>
+                <button class="key" onclick="handleInput('1')">1</button>
+                <button class="key" onclick="handleInput('2')">2</button>
+                <button class="key" onclick="handleInput('3')">3</button>
+                <button class="key operator" onclick="handleInput('+')">+</button>
+                <button class="key clear" onclick="clearCalc()">C</button>
+                <button class="key" onclick="handleInput('0')">0</button>
+                <button class="key" onclick="handleInput('.')">.</button>
+                <button class="key equal" onclick="calculate()">=</button>
+            </div>
+            <div class="history-panel">
+                <div
+                    style="font-size:0.8rem; color:#888; margin-bottom:5px; display:flex; justify-content:space-between;">
+                    <span>计算历史</span>
+                    <span style="color:#ff3b30; cursor:pointer;" onclick="clearHistory()">清空</span>
+                </div>
+                <ul id="historyList" style="list-style:none; padding:0; margin:0;"></ul>
+            </div>
+        </div>
+
+        <div id="tab-rate" class="content-area">
+            <div style="text-align: center; color: #888; font-size: 0.8rem; margin-bottom: 10px;" id="rateStatus">
+                正在连接...</div>
+            <div class="currency-input-group">
+                <div>
+                    <div style="font-size: 0.8rem; color: #888;">基准金额</div>
+                    <input type="number" id="baseAmount" value="100" oninput="updateRates()">
+                </div>
+                <select id="baseCurrency" onchange="updateRates()"
+                    style="border:none; background:transparent; font-weight:bold; width: auto;"></select>
+            </div>
+            <div id="currencyList" class="currency-list"></div>
+            <div class="add-currency-box">
+                <select id="newCurrencySelect">
+                    <option value="" disabled selected>添加货币...</option>
+                </select>
+                <button class="btn-add" onclick="addCurrency()">+</button>
+            </div>
+        </div>
+
+        <div id="tab-base" class="content-area">
+            <div class="base-desc">在任意框输入，自动转换其他进制</div>
+
+            <div class="base-row">
+                <div class="base-label">DEC</div>
+                <input type="text" id="inputDec" class="base-input" placeholder="10进制" oninput="convertBase('DEC')">
+            </div>
+
+            <div class="base-row">
+                <div class="base-label">HEX</div>
+                <input type="text" id="inputHex" class="base-input" placeholder="16进制" oninput="convertBase('HEX')">
+            </div>
+
+            <div class="base-row">
+                <div class="base-label">BIN</div>
+                <input type="text" id="inputBin" class="base-input" placeholder="2进制" oninput="convertBase('BIN')">
+            </div>
+
+            <div class="base-row">
+                <div class="base-label">OCT</div>
+                <input type="text" id="inputOct" class="base-input" placeholder="8进制" oninput="convertBase('OCT')">
+            </div>
+
+            <button class="key clear" style="width:100%; margin-top:10px; padding:10px;"
+                onclick="clearBase()">清空所有</button>
+        </div>
+    </div>
+
+    <script>
+        /* ================= 标签切换 ================= */
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.content-area').forEach(c => c.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById('tab-' + tabName).classList.add('active');
+        }
+
+        /* ================= 1. 科学计算逻辑 ================= */
+        let expression = '';
+        const display = document.getElementById('calcDisplay');
+        const preview = document.getElementById('calcPreview');
+        let calcHistory = JSON.parse(localStorage.getItem('calc_history') || '[]');
+        renderHistory();
+
+        function handleInput(val) {
+            if (expression === '' && !isNaN(val)) expression = val;
+            else expression += val;
+            updateDisplay();
+        }
+        function updateDisplay() {
+            display.innerText = expression || '0';
+            try {
+                if (expression.length > 0 && !['+', '-', '*', '/', '('].includes(expression.slice(-1))) {
+                    preview.innerText = safeEvaluate(expression);
+                } else { preview.innerText = ''; }
+            } catch (e) { preview.innerText = ''; }
+        }
+        function clearCalc() { expression = ''; display.innerText = '0'; preview.innerText = ''; }
+        function calculate() {
+            if (!expression) return;
+            try {
+                const rawExpr = expression;
+                const result = safeEvaluate(expression);
+                expression = result.toString();
+                display.innerText = result;
+                preview.innerText = rawExpr + ' =';
+                addToHistory(rawExpr, result);
+            } catch (e) { display.innerText = "Error"; setTimeout(() => { expression = ''; updateDisplay(); }, 1500); }
+        }
+        function safeEvaluate(expr) {
+            let jsExpr = expr.replace(/×/g, '*').replace(/÷/g, '/').replace(/\^/g, '**')
+                .replace(/√\(/g, 'Math.sqrt(').replace(/sin\(/g, 'Math.sin(Math.PI/180*')
+                .replace(/cos\(/g, 'Math.cos(Math.PI/180*').replace(/tan\(/g, 'Math.tan(Math.PI/180*');
+            return new Function('return ' + jsExpr)();
+        }
+        function addToHistory(expr, res) {
+            calcHistory.unshift({ expr: expr, res: res });
+            if (calcHistory.length > 20) calcHistory.pop();
+            localStorage.setItem('calc_history', JSON.stringify(calcHistory));
+            renderHistory();
+        }
+        function renderHistory() {
+            const list = document.getElementById('historyList');
+            list.innerHTML = '';
+            calcHistory.forEach(item => {
+                const li = document.createElement('li');
+                li.className = 'history-item';
+                li.innerHTML = `<span>${item.expr}</span> <span style="font-weight:bold;color:#007AFF">= ${item.res}</span>`;
+                li.onclick = () => { expression += item.res; updateDisplay(); };
+                list.appendChild(li);
+            });
+        }
+        function clearHistory() { calcHistory = []; localStorage.removeItem('calc_history'); renderHistory(); }
+
+        /* ================= 2. 汇率逻辑 ================= */
+        const API_URL = 'https://api.exchangerate-api.com/v4/latest/USD';
+        let rates = {};
+        let activeCurrencies = JSON.parse(localStorage.getItem('my_currencies')) || ['CNY', 'HKD', 'USD', 'JPY', 'EUR'];
+
+        async function initRates() {
+            try {
+                const res = await fetch(API_URL);
+                const data = await res.json();
+                rates = data.rates;
+                document.getElementById('rateStatus').innerText = '汇率更新于: ' + new Date(data.date).toLocaleDateString();
+                populateSelects();
+                const baseSel = document.getElementById('baseCurrency');
+                baseSel.value = 'USD';
+                updateRates();
+            } catch (e) { document.getElementById('rateStatus').innerText = '网络连接失败'; }
+        }
+        function populateSelects() {
+            const keys = Object.keys(rates).sort();
+            const baseSel = document.getElementById('baseCurrency');
+            const newSel = document.getElementById('newCurrencySelect');
+            keys.forEach(k => {
+                if (baseSel.options.length < keys.length) baseSel.add(new Option(k, k));
+                newSel.add(new Option(k, k));
+            });
+        }
+        function updateRates() {
+            const amount = parseFloat(document.getElementById('baseAmount').value) || 0;
+            const base = document.getElementById('baseCurrency').value;
+            const container = document.getElementById('currencyList');
+            container.innerHTML = '';
+            activeCurrencies.forEach(curr => {
+                if (curr === base) return;
+                const val = (amount / rates[base]) * rates[curr];
+                const formatted = (['JPY', 'KRW'].includes(curr)) ? Math.floor(val).toLocaleString() : val.toLocaleString(undefined, { minimumFractionDigits: 2 });
+
+                const wrap = document.createElement('div');
+                wrap.className = 'currency-card-wrap';
+                wrap.innerHTML = `
+                <div class="currency-card" onclick="toggleTrend('${curr}')">
+                    <div>
+                        <div style="color:#888;font-size:0.9rem">${curr}</div>
+                        <div style="font-size:1.2rem;font-weight:600">${formatted}</div>
+                    </div>
+                    <button style="border:none;background:none;color:#ff3b30;font-size:1.2rem;cursor:pointer;" onclick="event.stopPropagation(); removeCurrency('${curr}')">&times;</button>
+                </div>
+                <div id="trend-${curr}" class="trend-panel" style="display:none;">
+                    <div class="timeframe-selector">
+                        ${['1d', '3d', '1w', '3w', '1m', '1y', 'max'].map(tf =>
+                    `<button class="tf-btn ${tf === '1m' ? 'active' : ''}" onclick="changeTimeframe('${curr}', '${tf}', this)">${tf.toUpperCase()}</button>`
+                ).join('')}
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="chart-${curr}"></canvas>
+                    </div>
+                </div>
+            `;
+                container.appendChild(wrap);
+                // 如果该货币的趋势面板之前是打开的，则保持打开
+                if (activeTrendCurrency === curr) {
+                    document.getElementById(`trend-${curr}`).style.display = 'block';
+                    loadChartData(curr, currentRange);
+                }
+            });
+            localStorage.setItem('my_currencies', JSON.stringify(activeCurrencies));
+        }
+
+        /* ================= 4. 汇率趋势图逻辑 ================= */
+        let activeTrendCurrency = null;
+        let currentRange = '1m';
+        let charts = {};
+        // 请在此处替换为您部署后的 Cloudflare Worker URL
+        const WORKER_URL = 'https://square-haze-9334.zhen19784563.workers.dev';
+
+
+
+        async function toggleTrend(curr) {
+            const panel = document.getElementById(`trend-${curr}`);
+            if (activeTrendCurrency === curr) {
+                panel.style.display = 'none';
+                activeTrendCurrency = null;
+            } else {
+                // 关闭上一个打开的
+                if (activeTrendCurrency) {
+                    const oldPanel = document.getElementById(`trend-${activeTrendCurrency}`);
+                    if (oldPanel) oldPanel.style.display = 'none';
+                }
+                panel.style.display = 'block';
+                activeTrendCurrency = curr;
+                loadChartData(curr, currentRange);
+            }
+        }
+
+        function changeTimeframe(curr, range, btn) {
+            currentRange = range;
+            const selector = btn.parentElement;
+            selector.querySelectorAll('.tf-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            loadChartData(curr, range);
+        }
+
+        async function loadChartData(curr, range) {
+            const base = document.getElementById('baseCurrency').value;
+            const canvas = document.getElementById(`chart-${curr}`);
+            if (!canvas) return;
+
+            let url;
+            const isWorkerConfigured = WORKER_URL !== 'YOUR_WORKER_URL_HERE';
+            const FRANKFURTER_CURRENCIES = ['AUD', 'BGN', 'BRL', 'CAD', 'CHF', 'CNY', 'CZK', 'DKK', 'GBP', 'HKD', 'HUF', 'IDR', 'ILS', 'INR', 'ISK', 'JPY', 'KRW', 'MXN', 'MYR', 'NOK', 'NZD', 'PHP', 'PLN', 'RON', 'SEK', 'SGD', 'THB', 'TRY', 'USD', 'ZAR'];
+
+            if (isWorkerConfigured) {
+                url = `${WORKER_URL}?from=${base}&to=${curr}&range=${range}`;
+            } else {
+                // 检查货币是否受 Frankfurter 支持
+                if (!FRANKFURTER_CURRENCIES.includes(base) || !FRANKFURTER_CURRENCIES.includes(curr)) {
+                    throw new Error('该货币对暂不支持历史走势查询');
+                }
+
+                const endDate = new Date();
+                let startDate = new Date();
+                switch (range) {
+                    case '1d': startDate.setDate(endDate.getDate() - 4); break;
+                    case '3d': startDate.setDate(endDate.getDate() - 5); break;
+                    case '1w': startDate.setDate(endDate.getDate() - 10); break;
+                    case '3w': startDate.setDate(endDate.getDate() - 25); break;
+                    case '1m': startDate.setMonth(endDate.getMonth() - 1); break;
+                    case '1y': startDate.setFullYear(endDate.getFullYear() - 1); break;
+                    case 'max': startDate = new Date('1999-01-04'); break;
+                }
+                const s = startDate.toISOString().split('T')[0];
+                const e = endDate.toISOString().split('T')[0];
+                url = `https://api.frankfurter.app/${s}..${e}?from=${base}&to=${curr}`;
+
+                // 如果是本地文件模式 (file://)，为了绕过浏览器 CORS 限制，使用公共代理
+                if (window.location.protocol === 'file:') {
+                    url = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+                }
+            }
+
+            try {
+                const res = await fetch(url);
+                if (!res.ok) throw new Error('API 响应错误');
+                const data = await res.json();
+
+                let labels, values;
+                if (isWorkerConfigured) {
+                    labels = data.labels;
+                    values = data.values;
+                } else {
+                    if (!data.rates) throw new Error('No data');
+                    labels = Object.keys(data.rates).sort();
+                    values = labels.map(d => data.rates[d][curr]);
+
+                    // 性能优化：如果是 MAX 跨度，对数据进行采样（约 300 个点）
+                    if (range === 'max' && labels.length > 400) {
+                        const step = Math.ceil(labels.length / 300);
+                        labels = labels.filter((_, i) => i % step === 0);
+                        values = values.filter((_, i) => i % step === 0);
+                    }
+                }
+                renderChart(curr, labels, values);
+            } catch (e) {
+                console.error('Failed to load chart data', e);
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.fillText('数据加载失败，请重试', 10, 50);
+            }
+        }
+
+        function renderChart(curr, labels, values) {
+            const ctx = document.getElementById(`chart-${curr}`).getContext('2d');
+            if (charts[curr]) charts[curr].destroy();
+
+            charts[curr] = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '汇率趋势',
+                        data: values,
+                        borderColor: '#007AFF',
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        tension: 0.3,
+                        fill: true,
+                        backgroundColor: 'rgba(0, 122, 255, 0.05)'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: {
+                            display: true,
+                            grid: { display: false },
+                            ticks: {
+                                font: { size: 9 },
+                                maxRotation: 0,
+                                autoSkip: true,
+                                maxTicksLimit: 5
+                            }
+                        },
+                        y: {
+                            beginAtZero: false,
+                            grid: { color: '#f0f0f0' },
+                            ticks: { font: { size: 10 } }
+                        }
+                    }
+                }
+            });
+        }
+        function addCurrency() {
+            const val = document.getElementById('newCurrencySelect').value;
+            if (val && !activeCurrencies.includes(val)) { activeCurrencies.push(val); updateRates(); }
+        }
+        window.removeCurrency = function (code) { activeCurrencies = activeCurrencies.filter(c => c !== code); updateRates(); }
+        initRates();
+
+        /* ================= 3. 进制转换逻辑 (核心) ================= */
+        const inputs = {
+            DEC: document.getElementById('inputDec'),
+            HEX: document.getElementById('inputHex'),
+            BIN: document.getElementById('inputBin'),
+            OCT: document.getElementById('inputOct')
+        };
+
+        function convertBase(source) {
+            const val = inputs[source].value.trim();
+
+            // 如果清空了，则清空所有
+            if (val === '') {
+                Object.values(inputs).forEach(input => { if (input !== inputs[source]) input.value = ''; });
+                return;
+            }
+
+            let decimalValue = NaN;
+
+            // 1. 先把输入转成十进制整数
+            try {
+                if (source === 'DEC') decimalValue = parseInt(val, 10);
+                else if (source === 'HEX') decimalValue = parseInt(val, 16);
+                else if (source === 'BIN') decimalValue = parseInt(val, 2);
+                else if (source === 'OCT') decimalValue = parseInt(val, 8);
+            } catch (e) { decimalValue = NaN; }
+
+            // 2. 如果输入非法(NaN)，不更新其他框（或者可以清空）
+            if (isNaN(decimalValue)) return;
+
+            // 3. 将十进制转为其他进制并填入
+            if (source !== 'DEC') inputs.DEC.value = decimalValue.toString(10);
+            if (source !== 'HEX') inputs.HEX.value = decimalValue.toString(16).toUpperCase();
+            if (source !== 'BIN') inputs.BIN.value = decimalValue.toString(2);
+            if (source !== 'OCT') inputs.OCT.value = decimalValue.toString(8);
+        }
+
+        function clearBase() {
+            Object.values(inputs).forEach(input => input.value = '');
+        }
+
+    </script>
+</body>
+
+</html>

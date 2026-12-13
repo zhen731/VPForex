@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VPForex</string>
+    <string name="widget_name">VPForex 实时汇率</string>
+    <string name="widget_description">在桌面或负一屏实时查看自选货币汇率，支持一键刷新</string>
+</resources>
